@@ -172,10 +172,10 @@ class OdooRepository(models.Model):
         values["migration_ids"] = []
         for mig in migrations:
             source_branch = self.env["odoo.branch"].search(
-                [("odoo_version", "=", True), ("name", "=", mig["source_branch"])]
+                [("is_odoo_version", "=", True), ("name", "=", mig["source_branch"])]
             )
             target_branch = self.env["odoo.branch"].search(
-                [("odoo_version", "=", True), ("name", "=", mig["target_branch"])]
+                [("is_odoo_version", "=", True), ("name", "=", mig["target_branch"])]
             )
             if not source_branch or not target_branch:
                 # Such branches are not configured on this instance, skip

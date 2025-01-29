@@ -32,7 +32,7 @@
                             attrs="{'readonly': [('repository_branch_ids', '!=', [])]}"
                         />
             <field
-                            name="odoo_version"
+                            name="odoo_version_id"
                             attrs="{'readonly': [('repository_branch_ids', '!=', [])]}"
                         />
           </group>

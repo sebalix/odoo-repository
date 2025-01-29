@@ -23,8 +23,9 @@ class OdooRepositoryBranch(models.Model):
         string="Branch",
         required=True,
         index=True,
-        readonly=True,
     )
+    # odoo_version_id = fields.Many2one(related="branch_id.odoo_version_id", store=True)
+    odoo_version = fields.Char(related="branch_id.odoo_version", store=True)
     module_ids = fields.One2many(
         comodel_name="odoo.module.branch",
         inverse_name="repository_branch_id",
@@ -32,7 +33,7 @@ class OdooRepositoryBranch(models.Model):
         readonly=True,
     )
     last_scanned_commit = fields.Char(readonly=True)
-    active = fields.Boolean(compute="_compute_active", store=True)
+    active = fields.Boolean(compute="_compute_active", store=True, readonly=False)
 
     _sql_constraints = [
         (
@@ -42,10 +43,12 @@ class OdooRepositoryBranch(models.Model):
         ),
     ]
 
-    @api.depends("repository_id.display_name", "branch_id.name")
+    @api.depends("repository_id.display_name", "branch_id.name", "branch_id.is_odoo_version", "branch_id.odoo_version")
     def _compute_name(self):
         for rec in self:
             rec.name = f"{rec.repository_id.display_name}#{rec.branch_id.name}"
+            if not rec.branch_id.is_odoo_version:
+                rec.name += f" ({rec.branch_id.odoo_version})"
 
     @api.depends("repository_id.active", "branch_id.active")
     def _compute_active(self):
@@ -55,6 +58,7 @@ class OdooRepositoryBranch(models.Model):
     def action_scan(self, force=False, raise_exc=True):
         """Scan the repository/branch."""
         return self.repository_id.action_scan(
+            # FIXME s/branches/versions/
             branches=self.branch_id.mapped("name"), force=force, raise_exc=raise_exc
         )
 

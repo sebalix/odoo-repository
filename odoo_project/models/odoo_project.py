@@ -19,25 +19,21 @@ class OdooProject(models.Model):
         ondelete="restrict",
         string="Repository",
         domain=[
-            ("clone_branch_id", "!=", False),
             ("specific", "=", True),
-            ("odoo_version_id", "!=", False),
         ],
         help=(
             "Repository is optional. "
             "You can start to build/simulate a project without repository "
-            "to get some figures."
+            "to get some figures. "
+            "However, setting one allows to get some stats regarding specific modules."
         ),
     )
     odoo_version_id = fields.Many2one(
         comodel_name="odoo.branch",
         ondelete="restrict",
         string="Odoo Version",
-        domain=[("odoo_version", "=", True)],
+        domain=[("is_odoo_version", "=", True)],
         required=True,
-        compute="_compute_odoo_version_id",
-        store=True,
-        readonly=False,
     )
     project_module_ids = fields.One2many(
         comodel_name="odoo.project.module",
@@ -72,12 +68,6 @@ class OdooProject(models.Model):
         help="Modules installed but cannot be found among repositories/branches.",
         compute="_compute_unknown_module_ids",
     )
-
-    @api.depends("repository_id")
-    def _compute_odoo_version_id(self):
-        for rec in self:
-            if rec.repository_id:
-                rec.odoo_version_id = rec.repository_id.odoo_version_id
 
     @api.depends("project_module_ids.module_id")
     def _compute_module_ids(self):
@@ -163,6 +153,7 @@ class OdooProject(models.Model):
         branches = self._get_branches_to_scan()
         if branches:
             repositories.action_scan(
+                # FIXME s/branches/versions/
                 branches=branches.mapped("name"), force=force, raise_exc=False
             )
         # Scan the underlying project repository itself

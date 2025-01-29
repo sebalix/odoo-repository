@@ -58,13 +58,16 @@ class OdooModuleBranch(models.Model):
         # modules without knowing in advance what is their repo (orphaned modules).
         comodel_name="odoo.branch",
         ondelete="cascade",
-        string="Branch",
-        domain=[("odoo_version", "=", True)],
+        string="Odoo Version",
+        domain=[("is_odoo_version", "=", True)],
         required=True,
         index=True,
     )
     branch_name = fields.Char(
         string="Branch Name", related="branch_id.name", store=True, index=True
+    )
+    odoo_version = fields.Char(
+        string="Odoo Version", related="branch_id.odoo_version", store=True, index=True
     )
     pr_url = fields.Char(string="PR URL")
     is_standard = fields.Boolean(
@@ -243,16 +246,17 @@ class OdooModuleBranch(models.Model):
                 rec.module_name
             )
 
-    @api.depends("repository_id.repo_url", "branch_name", "addons_path", "module_name")
+    @api.depends("repository_id.repo_url", "branch_name", "repository_branch_id", "addons_path", "module_name")
     def _compute_url(self):
         for rec in self:
             rec.url = False
             if not rec.repository_id:
                 continue
+            branch = rec.branch_name
+            if rec.repository_branch_id:
+                branch = rec.repository_branch_id.branch_id.name
             module_path = "/".join([self.addons_path or ".", self.module_name])
-            rec.url = self.repository_id._get_resource_url(
-                self.branch_name, module_path
-            )
+            rec.url = self.repository_id._get_resource_url(branch, module_path)
 
     @api.depends("repository_branch_id.name", "module_id.name")
     def _compute_name(self):
@@ -794,7 +798,7 @@ class OdooModuleBranch(models.Model):
         return self.create(values)
 
     # TODO adds ormcache
-    def _get_modules_data(self, orgs=None, repositories=None, branches=None):
+    def _get_modules_data(self, orgs=None, repositories=None, versions=None):
         """Returns modules data matching the criteria.
 
         E.g.:
@@ -802,18 +806,18 @@ class OdooModuleBranch(models.Model):
             >>> self._get_modules_data(
             ...     orgs=['OCA'],
             ...     repositories=['server-env'],
-            ...     branches=['15.0', '16.0'],
+            ...     versions=['15.0', '16.0'],
             ... )
 
         """
-        domain = self._get_modules_domain(orgs, repositories, branches)
+        domain = self._get_modules_domain(orgs, repositories, versions)
         modules = self.search(domain)
         data = []
         for module in modules:
             data.append(module._to_dict())
         return data
 
-    def _get_modules_domain(self, orgs=None, repositories=None, branches=None):
+    def _get_modules_domain(self, orgs=None, repositories=None, versions=None):
         domain = [
             # Do not return orphans modules
             ("org_id", "!=", False),
@@ -824,8 +828,8 @@ class OdooModuleBranch(models.Model):
             domain.append(("org_id", "in", orgs))
         if repositories:
             domain.append(("repository_id", "in", repositories))
-        if branches:
-            domain.append(("branch_id", "in", branches))
+        if versions:
+            domain.append(("branch_id.odoo_version", "in", versions))
         return domain
 
     def _to_dict(self):

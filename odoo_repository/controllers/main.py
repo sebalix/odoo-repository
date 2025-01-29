@@ -8,25 +8,25 @@ from odoo import http
 
 class OdooRepository(http.Controller):
     @http.route("/odoo-repository/data", type="http", auth="none", csrf=False)
-    def index(self, orgs: str = None, repositories: str = None, branches: str = None):
+    def index(self, orgs: str = None, repositories: str = None, versions: str = None):
         """Returns modules data as JSON.
 
         This endpoint is used by secondary nodes that want to sync the data
         collected by the main node.
 
         Parameters are strings that can be set with multiple values separated
-        by commas, e.g. `branches="15.0,16.0"`.
+        by commas, e.g. `versions="15.0,16.0"`.
         """
         if orgs:
             orgs = orgs.split(",")
         if repositories:
             repositories = repositories.split(",")
-        if branches:
-            branches = branches.split(",")
+        if versions:
+            versions = versions.split(",")
         data = (
             http.request.env["odoo.module.branch"]
             .sudo()
-            ._get_modules_data(orgs=orgs, repositories=repositories, branches=branches)
+            ._get_modules_data(orgs=orgs, repositories=repositories, versions=versions)
         )
         headers = {"Content-Type": "application/json"}
         return http.request.make_response(json.dumps(data), headers)

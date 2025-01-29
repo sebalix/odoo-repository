@@ -52,7 +52,7 @@ class Common(TransactionCase, CommonCase):
             self.branch = self.env["odoo.branch"].create(
                 {
                     "name": self.branch1_name,
-                    "odoo_version": True,
+                    # "is_odoo_version": True,
                 }
             )
         # branch2
@@ -66,7 +66,7 @@ class Common(TransactionCase, CommonCase):
             self.branch2 = self.env["odoo.branch"].create(
                 {
                     "name": self.branch2_name,
-                    "odoo_version": True,
+                    # "is_odoo_version": True,
                 }
             )
         # branch3

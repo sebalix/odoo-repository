@@ -30,7 +30,7 @@ class RepositoryScannerOdooEnv(RepositoryScanner):
         if repo.clone_branch_id and repo.odoo_version_id:
             return repo.odoo_version_id.id
         branch = self.env["odoo.branch"].search(
-            [("name", "=", branch), ("odoo_version", "=", True)]
+            [("name", "=", branch), ("is_odoo_version", "=", True)]
         )
         return branch.id
 
