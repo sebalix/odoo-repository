@@ -64,7 +64,10 @@
                             attrs="{'invisible': [('to_scan', '=', False)]}"
                         >
               <field name="scan_weekday_ids" widget="many2many_tags" />
-              <field name="specific" attrs="{'readonly': [('branch_ids', '!=', False)]}" />
+              <field
+                                name="specific"
+                                attrs="{'readonly': [('branch_ids', '!=', False)]}"
+                            />
               <field name="clone_name" groups="base.group_no_one" />
             </group>
           </group>
@@ -83,14 +86,16 @@
                 </tree>
               </field>
             </group>
-            <group
-                            name="branches"
-                            string="Branches"
-                        >
-              <field name="branch_ids" nolabel="1" colspan="2" attrs="{'readonly': [('specific', '=', False)]}">
+            <group name="branches" string="Branches">
+              <field
+                                name="branch_ids"
+                                nolabel="1"
+                                colspan="2"
+                                attrs="{'readonly': [('specific', '=', False)]}"
+                            >
                 <tree>
                   <field name="branch_id" />
-                  <field name="odoo_version"/>
+                  <field name="cloned_branch" />
                   <field name="module_ids" />
                   <field name="last_scanned_commit" />
                 </tree>

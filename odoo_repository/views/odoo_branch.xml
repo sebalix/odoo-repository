@@ -31,10 +31,6 @@
                             name="name"
                             attrs="{'readonly': [('repository_branch_ids', '!=', [])]}"
                         />
-            <field
-                            name="odoo_version_id"
-                            attrs="{'readonly': [('repository_branch_ids', '!=', [])]}"
-                        />
           </group>
           <group name="repositories" string="Repositories">
             <field name="repository_branch_ids" nolabel="1" colspan="2">
@@ -56,7 +52,6 @@
     <field name="arch" type="xml">
       <tree>
         <field name="name" />
-        <field name="odoo_version" />
       </tree>
     </field>
   </record>
@@ -69,11 +64,6 @@
       <search>
         <field name="name" />
         <filter name="archived" string="Archived" domain="[('active', '=', False)]" />
-        <filter
-                    name="odoo_version"
-                    string="Odoo Versions"
-                    domain="[('odoo_version', '=', True)]"
-                />
       </search>
     </field>
   </record>

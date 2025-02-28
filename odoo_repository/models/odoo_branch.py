@@ -6,22 +6,10 @@ from odoo import api, fields, models
 
 class OdooBranch(models.Model):
     _name = "odoo.branch"
-    _description = "Odoo Branch"
+    _description = "Odoo Branch/Version"
     _order = "sequence, name"
 
     name = fields.Char(required=True, index=True)
-    odoo_version_id = fields.Many2one(
-        comodel_name="odoo.branch",
-        ondelete="restrict",
-        string="Odoo Version",
-        domain=[("is_odoo_version", "=", True)],
-        help=(
-            "Field to set if the branch doesn't represent an Odoo version, "
-            "like `master` or `main`."
-        ),
-    )
-    is_odoo_version = fields.Boolean(compute="_compute_is_odoo_version", store=True, readonly=True)
-    odoo_version = fields.Char(compute="_compute_odoo_version", store=True, readonly=True)
     active = fields.Boolean(default=True)
     repository_branch_ids = fields.One2many(
         comodel_name="odoo.repository.branch",
@@ -32,53 +20,15 @@ class OdooBranch(models.Model):
     sequence = fields.Integer()
 
     _sql_constraints = [
-        ("name_odoo_version_id_uniq", "UNIQUE (name, odoo_version_id)", "This branch already exists."),
+        ("name_uniq", "UNIQUE (name)", "This branch already exists."),
     ]
-
-    def init(self):
-        # Index to complete unique constraint 'name_odoo_version_id_uniq'.
-        # This is mandatory to support odoo_version_id=NULL in the constraint,
-        # so we cannot create the same branch twice.
-        indexes = [
-            # PostgreSQL < 15 (partial indexes)
-            """
-                CREATE UNIQUE INDEX IF NOT EXISTS odoo_branch_uniq_not_null
-                ON odoo_branch (name, odoo_version_id)
-                WHERE odoo_version_id IS NOT NULL;
-            """,
-            """
-                CREATE UNIQUE INDEX IF NOT EXISTS odoo_branch_uniq_null
-                ON odoo_branch (name, odoo_version_id)
-                WHERE odoo_version_id IS NULL;
-            """
-            # PostgreSQL >= 15 (with NULLS NOT DISTINCT)
-            # """
-            #     CREATE UNIQUE INDEX odoo_branch_uniq
-            #     ON odoo_branch (name, odoo_version_id)
-            #     NULLS NOT DISTINCT;
-            # """
-        ]
-        for index in indexes:
-            self._cr.execute(index)
-
-    @api.depends("odoo_version_id")
-    def _compute_is_odoo_version(self):
-        for rec in self:
-            rec.is_odoo_version = not rec.odoo_version_id
-
-    @api.depends("name", "odoo_version_id", "is_odoo_version")
-    def _compute_odoo_version(self):
-        for rec in self:
-            rec.odoo_version = rec.name
-            if rec.odoo_version_id:
-                rec.odoo_version = rec.odoo_version_id.name
 
     @api.model
     def _recompute_sequence(self):
         """Recompute the 'sequence' field to get release branches sorted."""
         self.flush_recordset()
-        odoo_versions_to_recompute = self._get_all_odoo_versions()
-        for odoo_version in odoo_versions_to_recompute:
+        recs_to_recompute = self._get_all_odoo_versions()
+        for rec in recs_to_recompute:
             query = """
                 UPDATE odoo_branch
                 SET sequence = (
@@ -90,14 +40,13 @@ class OdooBranch(models.Model):
                                 ORDER BY string_to_array(name, '.')::int[]
                             ) AS position
                         FROM odoo_branch
-                        WHERE odoo_version = true
                     ) as pos
                     WHERE pos.id = %(id)s
                 )
                 WHERE id = %(id)s;
             """
             args = {
-                "id": odoo_version.id,
+                "id": rec.id,
             }
             self.env.cr.execute(query, args)
         self.invalidate_recordset(["sequence"])
@@ -126,8 +75,6 @@ class OdooBranch(models.Model):
         return self.action_scan(force=True)
 
     @api.model
-    def _get_all_odoo_versions(self):
+    def _get_all_odoo_versions(self, active_test=False):
         """Return all Odoo versions, even archived ones."""
-        return self.with_context(active_test=False).search(
-            [("odoo_version", "=", True)]
-        )
+        return self.with_context(active_test=active_test).search([])

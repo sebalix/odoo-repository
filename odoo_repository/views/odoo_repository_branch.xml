@@ -22,8 +22,12 @@
           <group>
             <field name="active" widget="boolean_toggle" />
             <field name="repository_id" />
-            <field name="branch_id" options="{'no_open': True}" attrs="{'readonly': [('branch_id', '!=', False)]}" force_save="1" />
-            <field name="odoo_version" />
+            <field
+                            name="branch_id"
+                            options="{'no_open': True}"
+                            attrs="{'readonly': [('module_ids', '!=', False)]}"
+                        />
+            <field name="cloned_branch" />
             <field name="last_scanned_commit" />
           </group>
           <group name="modules" string="Modules">
@@ -41,7 +45,7 @@
       <tree>
         <field name="repository_id" />
         <field name="branch_id" />
-        <field name="odoo_version" />
+        <field name="cloned_branch" />
       </tree>
     </field>
   </record>
@@ -54,7 +58,7 @@
       <search>
         <field name="repository_id" />
         <field name="branch_id" />
-        <field name="odoo_version" />
+        <field name="cloned_branch" />
       </search>
     </field>
   </record>

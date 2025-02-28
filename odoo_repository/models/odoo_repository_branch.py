@@ -20,12 +20,13 @@ class OdooRepositoryBranch(models.Model):
     branch_id = fields.Many2one(
         comodel_name="odoo.branch",
         ondelete="cascade",
-        string="Branch",
+        string="Odoo Branch",
         required=True,
         index=True,
     )
-    # odoo_version_id = fields.Many2one(related="branch_id.odoo_version_id", store=True)
-    odoo_version = fields.Char(related="branch_id.odoo_version", store=True)
+    cloned_branch = fields.Char(
+        help="To set if different than Odoo Branch, like 'master'."
+    )
     module_ids = fields.One2many(
         comodel_name="odoo.module.branch",
         inverse_name="repository_branch_id",
@@ -43,12 +44,12 @@ class OdooRepositoryBranch(models.Model):
         ),
     ]
 
-    @api.depends("repository_id.display_name", "branch_id.name", "branch_id.is_odoo_version", "branch_id.odoo_version")
+    @api.depends("repository_id.display_name", "branch_id.name")
     def _compute_name(self):
         for rec in self:
             rec.name = f"{rec.repository_id.display_name}#{rec.branch_id.name}"
-            if not rec.branch_id.is_odoo_version:
-                rec.name += f" ({rec.branch_id.odoo_version})"
+            if rec.cloned_branch:
+                rec.name += f" ({rec.cloned_branch})"
 
     @api.depends("repository_id.active", "branch_id.active")
     def _compute_active(self):
@@ -59,7 +60,9 @@ class OdooRepositoryBranch(models.Model):
         """Scan the repository/branch."""
         return self.repository_id.action_scan(
             # FIXME s/branches/versions/
-            branches=self.branch_id.mapped("name"), force=force, raise_exc=raise_exc
+            branches=self.branch_id.mapped("name"),
+            force=force,
+            raise_exc=raise_exc,
         )
 
     def action_force_scan(self, raise_exc=True):

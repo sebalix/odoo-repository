@@ -139,8 +139,8 @@ class OdooRepository(models.Model):
 
     _sql_constraints = [
         (
-            "org_id_name_repository_id_uniq",
-            "UNIQUE (org_id, name, odoo_version_id)",
+            "org_id_name_uniq",
+            "UNIQUE (org_id, name)",
             "This repository already exists.",
         ),
     ]
@@ -162,15 +162,11 @@ class OdooRepository(models.Model):
                 self.clone_url = self.repo_url
             break
 
-    @api.model
-    def _get_odoo_versions_to_scan(self):
-        return self.env["odoo.branch"].search(
-            [("is_odoo_version", "=", True)]
-        ).mapped("name")
-
-    def _get_odoo_branches_to_clone(self, versions):
+    def _get_odoo_branches_to_scan(self):
         self.ensure_one()
-        return self.branch_ids.branch_id.filtered(lambda br: br.odoo_version in versions)
+        if self.specific:
+            return self.branch_ids.mapped("name")
+        return self.env["odoo.branch"].search([]).mapped("name")
 
     def _cron_scanner_domain(self):
         today = fields.Date.today()
@@ -188,7 +184,7 @@ class OdooRepository(models.Model):
         )
 
     @api.model
-    def cron_scanner(self, versions=None, force=False):
+    def cron_scanner(self, branches=None, force=False):
         """Scan and collect Odoo repositories data.
 
         As the scanner is run on the same server than Odoo, a special class
@@ -196,10 +192,10 @@ class OdooRepository(models.Model):
         through an environment (api.Environment).
         """
         repositories = self.search(self._cron_scanner_domain())
-        if not versions:
-            versions = self._get_odoo_versions_to_scan()
+        if not branches:
+            branches = self.env["odoo.branch"]._get_all_odoo_versions(active_test=True)
         for repo in repositories:
-            repo.action_scan(versions=versions, force=force, raise_exc=False)
+            repo.action_scan(branches=branches, force=force, raise_exc=False)
 
     def _check_config(self):
         # Check the configuration of repositories folder
@@ -247,23 +243,22 @@ class OdooRepository(models.Model):
             return True
         return False
 
-    def action_scan(self, versions=None, force=False, raise_exc=True):
+    def action_scan(self, branches=None, force=False, raise_exc=True):
         """Scan the whole repository."""
         self._check_config()
         for rec in self:
             if rec._check_existing_jobs(raise_exc=raise_exc):
                 continue
-            # Copy `versions` list to not override initial values
-            # versions_ = versions and versions[:] or []
+            # Copy `branches` list to not override initial values
+            branches_ = branches and branches[:] or []
             if not rec.to_scan:
                 return False
-            if not versions:
-                versions = rec._get_odoo_versions_to_scan()
-            branches = rec._get_odoo_branches_to_clone(versions).mapped("name")
-            if not branches:
+            if not branches_:
+                branches_ = rec._get_odoo_branches_to_scan()
+            if not branches_:
                 raise UserError(_("No branches to scan."))
             if force:
-                rec._reset_scanned_commits(versions)
+                rec._reset_scanned_commits(branches_)
             # Scan repository branches sequentially as they need to be checked out
             # to perform the analysis
             # Here the launched job is responsible to:
@@ -272,10 +267,10 @@ class OdooRepository(models.Model):
             #   3) spawn a job to update the last scanned commit of the repo/branch
             #   4) spawn the next job responsible to detect modules updated
             #      on the next branch
-            branch = branches[0]
-            next_branches = branches[1:]
+            branch = branches_[0]
+            next_branches = branches_[1:]
             job = rec._create_job_detect_modules_to_scan_on_branch(
-                branch, next_branches, branches
+                branch, next_branches, branches_
             )
             job.delay()
         return True
@@ -372,7 +367,7 @@ class OdooRepository(models.Model):
         )
         return delayable._update_last_scanned_commit(last_scanned_commit)
 
-    def _reset_scanned_commits(self, versions=None):
+    def _reset_scanned_commits(self, branches=None):
         """Reset the scanned commits.
 
         This will make the next repository scan restarting from the beginning.
@@ -380,10 +375,10 @@ class OdooRepository(models.Model):
         NOTE: the next scan will also be slower than usual.
         """
         self.ensure_one()
-        if versions is None:
-            versions = []
+        if branches is None:
+            branches = []
         repo_branches = self.branch_ids.filtered(
-            lambda rb: rb.branch_id.odoo_version in versions
+            lambda rb: rb.branch_id.name in branches
         )
         repo_branches.write({"last_scanned_commit": False})
         repo_branches.module_ids.sudo().write({"last_scanned_commit": False})
@@ -430,17 +425,17 @@ class OdooRepository(models.Model):
             "env": self.env,
         }
 
-    def action_force_scan(self, versions=None, raise_exc=True):
+    def action_force_scan(self, branches=None, raise_exc=True):
         """Force the scan of the repositories.
 
         It will restart the scan without considering the last scanned commit,
         overriding already collected module data if any.
         """
         self.ensure_one()
-        return self.action_scan(versions=versions, force=True, raise_exc=raise_exc)
+        return self.action_scan(branches=branches, force=True, raise_exc=raise_exc)
 
     @api.model
-    def cron_fetch_data(self, versions=None, force=False):
+    def cron_fetch_data(self, branches=None, force=False):
         """Fetch Odoo repositories data from the main node (if any)."""
         main_node_url = (
             self.env["ir.config_parameter"]
@@ -449,12 +444,12 @@ class OdooRepository(models.Model):
         )
         if not main_node_url:
             return False
-        version_domain = [("is_odoo_version", "=", True)]
-        if versions:
-            version_domain.append(("odoo_version", "in", versions))
-        versions = self.env["odoo.branch"].search(version_domain)
-        version_names = ",".join(versions.mapped("name"))
-        url = f"{main_node_url}?versions=%s" % version_names
+        branch_domain = []
+        if branches:
+            branch_domain.append(("name", "in", branches))
+        branches_ = self.env["odoo.branch"].search(branch_domain)
+        branch_names = ",".join(branches_.mapped("name"))
+        url = f"{main_node_url}?branches=%s" % branch_names
         try:
             response = requests.get(url, timeout=60)
         except Exception as exc:
@@ -479,9 +474,7 @@ class OdooRepository(models.Model):
     def _prepare_module_branch_values(self, data):
         # FIXME: rewrite this part to handle branch/version
         # Get branch, repository and technical module
-        branch = self.env["odoo.branch"].search(
-            [("is_odoo_version", "=", True), ("name", "=", data["branch"])]
-        )
+        branch = self.env["odoo.branch"].search([("name", "=", data["branch"])])
         org = self._get_repository_org(data["repository"]["org"])
         repository = self._get_repository(
             org.id, data["repository"]["name"], data["repository"]

@@ -59,15 +59,11 @@ class OdooModuleBranch(models.Model):
         comodel_name="odoo.branch",
         ondelete="cascade",
         string="Odoo Version",
-        domain=[("is_odoo_version", "=", True)],
         required=True,
         index=True,
     )
     branch_name = fields.Char(
         string="Branch Name", related="branch_id.name", store=True, index=True
-    )
-    odoo_version = fields.Char(
-        string="Odoo Version", related="branch_id.odoo_version", store=True, index=True
     )
     pr_url = fields.Char(string="PR URL")
     is_standard = fields.Boolean(
@@ -246,7 +242,13 @@ class OdooModuleBranch(models.Model):
                 rec.module_name
             )
 
-    @api.depends("repository_id.repo_url", "branch_name", "repository_branch_id", "addons_path", "module_name")
+    @api.depends(
+        "repository_id.repo_url",
+        "branch_name",
+        "repository_branch_id.cloned_branch",
+        "addons_path",
+        "module_name",
+    )
     def _compute_url(self):
         for rec in self:
             rec.url = False
@@ -254,7 +256,7 @@ class OdooModuleBranch(models.Model):
                 continue
             branch = rec.branch_name
             if rec.repository_branch_id:
-                branch = rec.repository_branch_id.branch_id.name
+                branch = rec.repository_branch_id.cloned_branch
             module_path = "/".join([self.addons_path or ".", self.module_name])
             rec.url = self.repository_id._get_resource_url(branch, module_path)
 
@@ -798,7 +800,7 @@ class OdooModuleBranch(models.Model):
         return self.create(values)
 
     # TODO adds ormcache
-    def _get_modules_data(self, orgs=None, repositories=None, versions=None):
+    def _get_modules_data(self, orgs=None, repositories=None, branches=None):
         """Returns modules data matching the criteria.
 
         E.g.:
@@ -806,18 +808,18 @@ class OdooModuleBranch(models.Model):
             >>> self._get_modules_data(
             ...     orgs=['OCA'],
             ...     repositories=['server-env'],
-            ...     versions=['15.0', '16.0'],
+            ...     branches=['15.0', '16.0'],
             ... )
 
         """
-        domain = self._get_modules_domain(orgs, repositories, versions)
+        domain = self._get_modules_domain(orgs, repositories, branches)
         modules = self.search(domain)
         data = []
         for module in modules:
             data.append(module._to_dict())
         return data
 
-    def _get_modules_domain(self, orgs=None, repositories=None, versions=None):
+    def _get_modules_domain(self, orgs=None, repositories=None, branches=None):
         domain = [
             # Do not return orphans modules
             ("org_id", "!=", False),
@@ -828,8 +830,8 @@ class OdooModuleBranch(models.Model):
             domain.append(("org_id", "in", orgs))
         if repositories:
             domain.append(("repository_id", "in", repositories))
-        if versions:
-            domain.append(("branch_id.odoo_version", "in", versions))
+        if branches:
+            domain.append(("branch_id", "in", branches))
         return domain
 
     def _to_dict(self):

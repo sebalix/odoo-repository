@@ -32,7 +32,7 @@ class OdooProject(models.Model):
         comodel_name="odoo.branch",
         ondelete="restrict",
         string="Odoo Version",
-        domain=[("is_odoo_version", "=", True)],
+        # domain=[("is_odoo_version", "=", True)],
         required=True,
     )
     project_module_ids = fields.One2many(
@@ -154,7 +154,9 @@ class OdooProject(models.Model):
         if branches:
             repositories.action_scan(
                 # FIXME s/branches/versions/
-                branches=branches.mapped("name"), force=force, raise_exc=False
+                branches=branches.mapped("name"),
+                force=force,
+                raise_exc=False,
             )
         # Scan the underlying project repository itself
         self.repository_id.action_scan(force=force, raise_exc=True)
