@@ -847,6 +847,7 @@ class RepositoryScanner(BaseScanner):
         token: str = None,
         workaround_fs_errors: bool = False,
         clone_name: str = None,
+        parse_code: bool = False,
     ):
         super().__init__(
             org,
@@ -863,6 +864,7 @@ class RepositoryScanner(BaseScanner):
         self.version = version
         self.branch = branch
         self.addons_paths_data = addons_paths_data
+        self.parse_code = parse_code
 
     def detect_modules_to_scan(self):
         res = self.sync()
@@ -1036,7 +1038,7 @@ class RepositoryScanner(BaseScanner):
     ):
         """Perform a code analysis of `module_path`."""
         # Get current code analysis data
-        parser = ModuleParser(f"{self.path}/{module_path}", scan_models=False)
+        parser = ModuleParser(f"{self.path}/{module_path}", scan_models=self.parse_code)
         data = parser.to_dict()
         # Append the history of versions
         versions = self._read_module_versions(
