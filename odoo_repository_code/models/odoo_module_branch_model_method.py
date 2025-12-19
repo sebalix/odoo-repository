@@ -21,6 +21,7 @@ class OdooModuleBranchModelMethod(models.Model):
         string="Model",
         required=True,
         store=True,
+        precompute=True,
         index=True,
     )
     odoo_version_id = fields.Many2one(
@@ -28,6 +29,7 @@ class OdooModuleBranchModelMethod(models.Model):
         string="Odoo Version",
         required=True,
         store=True,
+        precompute=True,
         index=True,
     )
     module_name = fields.Char(
@@ -35,6 +37,7 @@ class OdooModuleBranchModelMethod(models.Model):
         string="Module",
         required=True,
         store=True,
+        precompute=True,
         index=True,
     )
     display_name = fields.Char(
@@ -67,3 +70,13 @@ class OdooModuleBranchModelMethod(models.Model):
                 decorators = f"    @{decorators}\n"
             code = rec.data.get("code", "")
             rec.code = f"{decorators}{code}"
+
+    def _to_dict(self, code=False):
+        self.ensure_one()
+        data = {
+            "name": self.name,
+            "signature": self.signature,
+        }
+        if code:
+            data["code"] = self.code
+        return data

@@ -18,3 +18,10 @@ class OdooModuleBranchModelField(models.Model):
     name = fields.Char(required=True, index=True)
     data = fields.Serialized()
     field_type = fields.Char(string="Type", required=True, index=True)
+
+    def _to_dict(self):
+        self.ensure_one()
+        return {
+            "name": self.name,
+            "field_type": self.field_type,
+        }

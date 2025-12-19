@@ -87,7 +87,6 @@ class OdooModuleBranch(models.Model):
             "inherit": data.get("inherit", False),
             "data": data,
             "model_type": model_type,
-            "auto": data.get("auto", False),
         }
 
     def _create_or_update_odoo_module_branch_model(self, vals):
@@ -183,3 +182,8 @@ class OdooModuleBranch(models.Model):
         else:
             rec = model_.sudo().create(vals)
         return rec
+
+    def _to_dict(self):
+        data = super()._to_dict()
+        data["models"] = [model._to_dict() for model in self.model_ids]
+        return data

@@ -3,6 +3,7 @@
 from markupsafe import Markup
 
 from odoo import _, api, fields, models
+from odoo.tools.safe_eval import safe_eval
 
 
 class OdooModuleBranchModel(models.Model):
@@ -17,6 +18,9 @@ class OdooModuleBranchModel(models.Model):
         comodel_name="odoo.module.branch",
         ondelete="cascade",
         string="Module",
+    )
+    module_id = fields.Many2one(
+        related="module_branch_id.module_id", store=True, index=True
     )
     module_name = fields.Char(
         related="module_branch_id.module_name", store=True, index=True
@@ -77,7 +81,6 @@ class OdooModuleBranchModel(models.Model):
         required=True,
         index=True,
     )
-    auto = fields.Boolean(default=False)
     order = fields.Char()
     field_ids = fields.One2many(
         comodel_name="odoo.module.branch.model.field",
@@ -96,21 +99,14 @@ class OdooModuleBranchModel(models.Model):
         recursive=True,
     )
     root_warning = fields.Html(compute="_compute_root_id")
-    # inherit_id = fields.Many2one(
-    #     comodel_name="odoo.model",
-    #     ondelete="set null",
-    #     string="Inherit",
-    # )
-    # inherits_ids = fields.Many2many(
-    #     comodel_name="odoo.model",
-    #     string="Inherits",
-    # )
-    # inherits_ids = fields.Many2many(
-    #     comodel_name="odoo.model",
-    #     relation="odoo_model_inherits_rel",
-    #     column1="odoo_model_id", column2="odoo_inherit_id",
-    #     string="Inherits",
-    # )
+    inherit_ids = fields.Many2many(
+        comodel_name="odoo.model.version",
+        compute="_compute_inherit_ids",
+    )
+    inherits_ids = fields.Many2many(
+        comodel_name="odoo.model.version",
+        compute="_compute_inherits_ids",
+    )
 
     @api.depends("odoo_model_id", "module_branch_id")
     def _compute_name(self):
@@ -126,6 +122,36 @@ class OdooModuleBranchModel(models.Model):
             rec.inherits = str(inherits) if inherits else False
             inherit = rec.data.get("inherit", False)
             rec.inherit = str(inherit) if inherit else False
+
+    @api.depends("data")
+    def _compute_inherit_ids(self):
+        for rec in self:
+            rec.inherit_ids = False
+            inherit = safe_eval(repr(rec.data.get("inherit")))
+            if isinstance(inherit, str):
+                inherit = [inherit]
+            if inherit:
+                models = self.env["odoo.model.version"].search(
+                    [
+                        ("odoo_model_id", "in", inherit),
+                        ("odoo_version_id", "=", rec.odoo_version_id.id),
+                    ]
+                )
+                rec.inherit_ids = models
+
+    @api.depends("data")
+    def _compute_inherits_ids(self):
+        for rec in self:
+            rec.inherits_ids = False
+            inherits = safe_eval(repr(rec.data.get("inherits")))
+            if inherits:
+                models = self.env["odoo.model.version"].search(
+                    [
+                        ("odoo_model_id", "in", list(inherits)),
+                        ("odoo_version_id", "=", rec.odoo_version_id.id),
+                    ]
+                )
+                rec.inherits_ids = models
 
     @api.depends("odoo_model_version_id")
     def _compute_root_id(self):
@@ -151,3 +177,15 @@ class OdooModuleBranchModel(models.Model):
                         "<b>{root}</b> is not in the known dependencies of <b>{module}</b>."
                     )
                 ).format(root=rec.root_id.module_name, module=rec.module_name)
+
+    def _to_dict(self):
+        self.ensure_one()
+        return {
+            "name": self.odoo_model_name,
+            "inherit": self.inherit,
+            "inherits": self.inherits,
+            "type": self.model_type,
+            "order": self.order,
+            "fields": [rec._to_dict() for rec in self.field_ids],
+            "methods": [rec._to_dict() for rec in self.method_ids],
+        }
