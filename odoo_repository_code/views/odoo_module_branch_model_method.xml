@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2025 Sebastien Alix <https://github.com/sebalix>
+     License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl). -->
+<odoo>
+
+  <record id="odoo_module_branch_model_method_view_form" model="ir.ui.view">
+    <field name="name">odoo.module.branch.model.method.form</field>
+    <field name="model">odoo.module.branch.model.method</field>
+    <field name="arch" type="xml">
+      <form>
+        <sheet>
+          <group>
+            <group>
+              <field name="module_branch_model_id" />
+              <field name="name" />
+            </group>
+          </group>
+          <group name="code" string="Code">
+            <field name="code" widget="ace" options="{'mode': 'python'}" nolabel="1" colspan="2" />
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="odoo_module_branch_model_method_view_tree" model="ir.ui.view">
+    <field name="name">odoo.module.branch.model.method.tree</field>
+    <field name="model">odoo.module.branch.model.method</field>
+    <field name="arch" type="xml">
+      <tree>
+        <field name="odoo_version_id" />
+        <field name="module_name" />
+        <field name="name" />
+      </tree>
+    </field>
+  </record>
+
+  <record id="odoo_module_branch_model_method_view_search" model="ir.ui.view">
+    <field name="name">odoo.module.branch.model.method.search</field>
+    <field name="model">odoo.module.branch.model.method</field>
+    <field name="type">search</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name" />
+        <field name="odoo_model_name" />
+        <field name="odoo_version_id" />
+        <field name="code" />
+        <group expand="0" string="Group By">
+          <filter
+                        name="group_by_name"
+                        string="Name"
+                        context="{'group_by': 'name'}"
+                    />
+          <filter
+                        name="group_by_odoo_model_name"
+                        string="Model"
+                        context="{'group_by': 'odoo_model_name'}"
+                    />
+        </group>
+      </search>
+    </field>
+  </record>
+
+  <record id="odoo_module_branch_model_method_action" model="ir.actions.act_window">
+    <field name="name">Methods</field>
+    <field name="type">ir.actions.act_window</field>
+    <field name="res_model">odoo.module.branch.model.method</field>
+    <field name="view_id" ref="odoo_module_branch_model_method_view_tree" />
+    <field name="context">{'search_default_group_by_odoo_model_name': 1}</field>
+  </record>
+
+  <menuitem
+        id="odoo_module_branch_model_method_menu"
+        parent="code_odoo_repository_menu"
+        action="odoo_module_branch_model_method_action"
+        sequence="30"
+    />
+
+</odoo>

@@ -11,6 +11,7 @@
         "security/ir.model.access.csv",
         "views/menu.xml",
         "views/odoo_module_branch_model.xml",
+        "views/odoo_module_branch_model_method.xml",
         "views/odoo_module_branch.xml",
     ],
     "installable": True,

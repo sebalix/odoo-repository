@@ -28,6 +28,7 @@
                                 name="root_warning"
                                 nolabel="1"
                                 colspan="2"
+                                attrs="{'invisible': [('root_warning', '=', False)]}"
                             />
             </group>
           </group>

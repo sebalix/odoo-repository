@@ -7,6 +7,7 @@ from odoo import api, fields, models
 class OdooModuleBranchModelMethod(models.Model):
     _name = "odoo.module.branch.model.method"
     _description = "Odoo method found in a scanned module"
+    _order = "odoo_model_name, name"
 
     module_branch_model_id = fields.Many2one(
         comodel_name="odoo.module.branch.model",
@@ -15,10 +16,42 @@ class OdooModuleBranchModelMethod(models.Model):
         required=True,
         index=True,
     )
+    odoo_model_name = fields.Char(
+        related="module_branch_model_id.odoo_model_name",
+        string="Model",
+        required=True,
+        store=True,
+        index=True,
+    )
+    odoo_version_id = fields.Many2one(
+        related="module_branch_model_id.odoo_version_id",
+        string="Odoo Version",
+        required=True,
+        store=True,
+        index=True,
+    )
+    module_name = fields.Char(
+        related="module_branch_model_id.module_name",
+        string="Module",
+        required=True,
+        store=True,
+        index=True,
+    )
+    display_name = fields.Char(
+        compute="_compute_display_name",
+        store=True,
+        index=True,
+    )
     name = fields.Char(required=True, index=True)
     data = fields.Serialized()
     signature = fields.Char(compute="_compute_signature", store=True)
-    full_repr = fields.Text(compute="_compute_full_repr", store=True)
+    code = fields.Text(compute="_compute_code")
+
+    @api.depends("odoo_model_name", "name")
+    def _compute_display_name(self):
+        for rec in self:
+            model_name = rec.odoo_model_name
+            rec.display_name = f"<{model_name}>.{rec.name}"
 
     @api.depends("data")
     def _compute_signature(self):
@@ -26,10 +59,11 @@ class OdooModuleBranchModelMethod(models.Model):
             signature = ", ".join(rec.data.get("signature", []))
             rec.signature = f"{rec.name}({signature})"
 
-    @api.depends("data", "signature")
-    def _compute_full_repr(self):
+    @api.depends("data")
+    def _compute_code(self):
         for rec in self:
-            decorators = "\n@".join(rec.data.get("decorators", [])).strip()
+            decorators = "\n    @".join(rec.data.get("decorators", [])).strip()
             if decorators:
-                decorators = f"@{decorators}\n"
-            rec.full_repr = f"{decorators}{rec.signature}"
+                decorators = f"    @{decorators}\n"
+            code = rec.data.get("code", "")
+            rec.code = f"{decorators}{code}"
