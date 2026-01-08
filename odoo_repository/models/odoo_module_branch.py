@@ -306,7 +306,8 @@ class OdooModuleBranch(models.Model):
         """
         if not domain:
             domain = []
-        dependencies = self.dependency_ids.filtered_domain(domain)
+        # Protect against circular dependencies + apply domain
+        dependencies = (self.dependency_ids - self).filtered_domain(domain)
         dep_ids = set(dependencies.ids)
         for dep in dependencies:
             dep_ids |= set(
