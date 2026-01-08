@@ -18,7 +18,7 @@ class OdooModuleBranchModelMethod(models.Model):
     )
     odoo_model_name = fields.Char(
         related="module_branch_model_id.odoo_model_name",
-        string="Model",
+        string="Model name",
         required=True,
         store=True,
         precompute=True,

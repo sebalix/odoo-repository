@@ -67,8 +67,6 @@ class OdooModuleBranchModel(models.Model):
     name = fields.Char(compute="_compute_name", store=True)
     active = fields.Boolean(default=True)
     data = fields.Serialized()
-    inherit = fields.Char(compute="_compute_fields", store=True, index=True)
-    inherits = fields.Char(compute="_compute_fields", store=True, index=True)
     model_type = fields.Selection(
         selection=[
             ("AbstractModel", "AbstractModel"),
@@ -107,6 +105,10 @@ class OdooModuleBranchModel(models.Model):
         comodel_name="odoo.model.version",
         compute="_compute_inherits_ids",
     )
+    next_odoo_version_model_id = fields.Many2one(
+        comodel_name="odoo.module.branch.model",
+        compute="_compute_next_odoo_version_model_id",
+    )
 
     @api.depends("odoo_model_id", "module_branch_id")
     def _compute_name(self):
@@ -114,14 +116,6 @@ class OdooModuleBranchModel(models.Model):
             rec.name = (
                 f"{rec.odoo_model_id.name} in {rec.module_branch_id.display_name}"
             )
-
-    @api.depends("data")
-    def _compute_fields(self):
-        for rec in self:
-            inherits = rec.data.get("inherits", {})
-            rec.inherits = str(inherits) if inherits else False
-            inherit = rec.data.get("inherit", False)
-            rec.inherit = str(inherit) if inherit else False
 
     @api.depends("data")
     def _compute_inherit_ids(self):
@@ -177,6 +171,52 @@ class OdooModuleBranchModel(models.Model):
                         "<b>{root}</b> is not in the known dependencies of <b>{module}</b>."
                     )
                 ).format(root=rec.root_id.module_name, module=rec.module_name)
+
+    @api.depends("odoo_version_id.next_id")
+    def _compute_next_odoo_version_model_id(self):
+        for rec in self:
+            rec.next_odoo_version_model_id = False
+            # Stop there if no next version
+            if not rec.odoo_version_id.next_id:
+                continue
+            # Look for the next available version for this module name
+            rec.next_odoo_version_model_id = self.search(
+                [
+                    (
+                        "odoo_version_sequence",
+                        ">=",
+                        rec.odoo_version_id.next_id.sequence,
+                    ),
+                    ("odoo_model_id", "=", rec.odoo_model_id.id),
+                ],
+                order="odoo_version_sequence,global_dependency_level",
+                limit=1,
+            )
+            # # Stop there if no renaming/relacement
+            # if not rec.timeline_ids:
+            #     continue
+            # rec.next_odoo_version_module_branch_id = self.search(
+            #     [
+            #         ("branch_sequence", ">=", rec.branch_id.next_id.sequence),
+            #         ("module_id", "=", rec.timeline_ids.next_module_id.id),
+            #     ],
+            #     order="branch_sequence",
+            #     limit=1,
+            # )
+
+    def open_next_odoo_version_model(self):
+        self.ensure_one()
+        xml_id = "odoo_repository_code.odoo_module_branch_model_action"
+        if not self.next_odoo_version_model_id:
+            return False
+        action = self.env["ir.actions.actions"]._for_xml_id(xml_id)
+        action["name"] = _("Next version")
+        # action["domain"] = [("id", "=", self.next_odoo_version_model_id.id)]
+        del action["view_id"]  # = (468, 'odoo.module.branch.model.tree'),
+        action["view_mode"] = "form"
+        action["views"] = [(False, "form")]
+        action["res_id"] = self.next_odoo_version_model_id.id
+        return action
 
     def _to_dict(self):
         self.ensure_one()

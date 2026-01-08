@@ -9,6 +9,18 @@
     <field name="arch" type="xml">
       <form>
         <sheet>
+          <div class="oe_button_box" name="button_box">
+            <field name="next_odoo_version_model_id" invisible="1" />
+            <button
+                            name="open_next_odoo_version_model"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-arrow-up"
+                            attrs="{'invisible': [('next_odoo_version_model_id', '=', False)]}"
+                        >
+              <span>Next Version</span>
+            </button>
+          </div>
           <group>
             <group>
               <field name="module_branch_id" />
@@ -72,8 +84,8 @@
       <tree>
         <field name="module_branch_id" />
         <field name="odoo_model_id" />
-        <field name="inherit" />
-        <field name="inherits" />
+        <field name="inherit_ids" />
+        <field name="inherits_ids" />
         <field name="model_type" />
         <field name="root_id" optional="hide" />
         <field name="global_dependency_level" optional="hide" />
@@ -87,8 +99,8 @@
     <field name="arch" type="xml">
       <tree>
         <field name="odoo_model_id" />
-        <field name="inherit" />
-        <field name="inherits" />
+        <field name="inherit_ids" />
+        <field name="inherits_ids" />
         <field name="model_type" />
         <field name="root_id" optional="hide" />
         <field name="global_dependency_level" optional="hide" />
@@ -103,7 +115,7 @@
     <field name="arch" type="xml">
       <search>
         <field name="odoo_model_id" />
-        <field name="inherit" />
+        <field name="inherit_ids" />
         <field name="module_id" />
         <field name="odoo_version_id" />
         <field name="field_ids" />
